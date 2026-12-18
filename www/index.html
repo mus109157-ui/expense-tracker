@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#101319">
+<title>Flashlight</title>
+<style>
+  :root { --bg: #101319; --ink: #e8e4d8; --lens: #1c2029; --glow: #ffd98a; }
+  body.on { --bg: #fff3d1; --ink: #2a2110; --lens: #fffaf0; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2.5rem; transition: background .25s ease, color .25s ease;
+    padding: env(safe-area-inset-top) 1rem env(safe-area-inset-bottom);
+  }
+  #lens {
+    width: min(68vw, 280px); aspect-ratio: 1; border-radius: 50%;
+    border: 0; background: var(--lens); cursor: pointer;
+    box-shadow: inset 0 0 0 10px rgba(255,255,255,.06), 0 0 0 1px rgba(255,255,255,.08);
+    display: grid; place-items: center; transition: box-shadow .25s ease, transform .1s ease;
+  }
+  #lens:active { transform: scale(.97); }
+  #lens:focus-visible { outline: 3px solid var(--glow); outline-offset: 6px; }
+  body.on #lens {
+    box-shadow: inset 0 0 0 10px rgba(255,200,90,.35), 0 0 80px 30px rgba(255,190,70,.55);
+  }
+  #lens svg { width: 38%; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+  body.on #lens svg { stroke: #b87400; opacity: 1; }
+  #state { font-size: 1.6rem; font-weight: 600; letter-spacing: .01em; margin: 0; }
+  #hint { margin: 0; max-width: 28ch; text-align: center; opacity: .65; min-height: 2.6em; line-height: 1.3; }
+</style>
+</head>
+<body>
+  <button id="lens" aria-label="Toggle flashlight" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 2h6l1 5H8z"/><path d="M8 7l-1 4h10l-1-4"/><path d="M9 11v9a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-9"/>
+    </svg>
+  </button>
+  <p id="state">Off</p>
+  <p id="hint">Tap the circle to turn the light on.</p>
+
+<script>
+  const lens = document.getElementById('lens');
+  const stateEl = document.getElementById('state');
+  const hint = document.getElementById('hint');
+  let on = false;
+  let Torch = null;
+
+  try {
+    if (window.Capacitor && window.Capacitor.isNativePlatform()) {
+      Torch = window.Capacitor.registerPlugin('Torch');
+    }
+  } catch (e) { Torch = null; }
+
+  function render() {
+    document.body.classList.toggle('on', on);
+    lens.setAttribute('aria-pressed', String(on));
+    stateEl.textContent = on ? 'On' : 'Off';
+    hint.textContent = on ? 'Tap the circle to turn the light off.' : 'Tap the circle to turn the light on.';
+  }
+
+  async function toggle() {
+    if (!Torch) {
+      hint.textContent = 'The flashlight only works in the Android app.';
+      return;
+    }
+    try {
+      if (on) { await Torch.disable(); } else { await Torch.enable(); }
+      on = !on;
+      render();
+    } catch (e) {
+      hint.textContent = 'Could not reach the flashlight. Check that this phone has one.';
+    }
+  }
+
+  lens.addEventListener('click', toggle);
+
+  (async () => {
+    if (!Torch) { hint.textContent = 'Open this in the Android app to use the flashlight.'; return; }
+    try {
+      const a = await Torch.isAvailable();
+      if (!a.available) hint.textContent = 'This device has no flashlight.';
+    } catch (e) {}
+  })();
+
+  document.addEventListener('visibilitychange', async () => {
+    if (!Torch || document.hidden) return;
+    try { const r = await Torch.isEnabled(); on = !!r.enabled; render(); } catch (e) {}
+  });
+</script>
+</body>
+</html>
